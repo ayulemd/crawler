@@ -1,14 +1,20 @@
 package main
 
 import (
+	"fmt"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
 )
 
 func getHeadingFromHTML(html string) string {
-	doc, _ := goquery.NewDocumentFromReader(strings.NewReader(html))
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unexpected goquery error: %v\n", err)
+		return ""
+	}
 	text := doc.Find("h1").Text()
 	if text == "" {
 		text = doc.Find("h2").Text()
@@ -18,7 +24,11 @@ func getHeadingFromHTML(html string) string {
 }
 
 func getFirstParagraphFromHTML(html string) string {
-	doc, _ := goquery.NewDocumentFromReader(strings.NewReader(html))
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unexpected goquery error: %v\n", err)
+		return ""
+	}
 	text := doc.Find("main p").First().Text()
 	if text == "" {
 		text = doc.Find("p").First().Text()
@@ -37,7 +47,11 @@ func getURLsFromHTML(htmlBody string, baseURL *url.URL) ([]string, error) {
 
 	doc.Find("a[href]").Each(func(_ int, s *goquery.Selection) {
 		urlString, _ := s.Attr("href")
-		parsedURL, _ := url.Parse(urlString)
+		parsedURL, err := url.Parse(urlString)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "unexpected parsing error: %v\n", err)
+			return
+		}
 		resolvedURL := baseURL.ResolveReference(parsedURL)
 
 		urls = append(urls, resolvedURL.String())
@@ -56,7 +70,11 @@ func getImagesFromHTML(htmlBody string, baseURL *url.URL) ([]string, error) {
 
 	doc.Find("img").Each(func(_ int, s *goquery.Selection) {
 		if imageString, exists := s.Attr("src"); exists {
-			parsedImageURL, _ := url.Parse(imageString)
+			parsedImageURL, err := url.Parse(imageString)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "unexpected parsing error: %v\n", err)
+				return
+			}
 			resolvedImageURL := baseURL.ResolveReference(parsedImageURL)
 			images = append(images, resolvedImageURL.String())
 		}
