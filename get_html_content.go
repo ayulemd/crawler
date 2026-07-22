@@ -9,12 +9,21 @@ import (
 	"github.com/PuerkitoBio/goquery"
 )
 
+type PageData struct {
+	URL            string
+	Heading        string
+	FirstParagraph string
+	OutgoingLinks  []string
+	ImageURLs      []string
+}
+
 func getHeadingFromHTML(html string) string {
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "unexpected goquery error: %v\n", err)
 		return ""
 	}
+
 	text := doc.Find("h1").Text()
 	if text == "" {
 		text = doc.Find("h2").Text()
@@ -29,6 +38,7 @@ func getFirstParagraphFromHTML(html string) string {
 		fmt.Fprintf(os.Stderr, "unexpected goquery error: %v\n", err)
 		return ""
 	}
+
 	text := doc.Find("main p").First().Text()
 	if text == "" {
 		text = doc.Find("p").First().Text()
@@ -52,6 +62,7 @@ func getURLsFromHTML(htmlBody string, baseURL *url.URL) ([]string, error) {
 			fmt.Fprintf(os.Stderr, "unexpected parsing error: %v\n", err)
 			return
 		}
+
 		resolvedURL := baseURL.ResolveReference(parsedURL)
 
 		urls = append(urls, resolvedURL.String())
@@ -75,9 +86,40 @@ func getImagesFromHTML(htmlBody string, baseURL *url.URL) ([]string, error) {
 				fmt.Fprintf(os.Stderr, "unexpected parsing error: %v\n", err)
 				return
 			}
+
 			resolvedImageURL := baseURL.ResolveReference(parsedImageURL)
 			images = append(images, resolvedImageURL.String())
 		}
 	})
 	return images, nil
+}
+
+func extractPageData(html, pageURL string) PageData {
+	var extractedPageData PageData
+
+	parsedPageURL, err := url.Parse(pageURL)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unexpected parsing error: %v\n", err)
+		return PageData{}
+	}
+
+	extractedPageData.URL = pageURL
+	extractedPageData.Heading = getHeadingFromHTML(html)
+	extractedPageData.FirstParagraph = getFirstParagraphFromHTML(html)
+
+	outgoingLinks, err := getURLsFromHTML(html, parsedPageURL)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return PageData{}
+	}
+	extractedPageData.OutgoingLinks = outgoingLinks
+
+	imageLinks, err := getImagesFromHTML(html, parsedPageURL)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return PageData{}
+	}
+	extractedPageData.ImageURLs = imageLinks
+
+	return extractedPageData
 }
