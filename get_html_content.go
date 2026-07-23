@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"mime"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -122,4 +125,43 @@ func extractPageData(html, pageURL string) PageData {
 	extractedPageData.ImageURLs = imageLinks
 
 	return extractedPageData
+}
+
+func getHTML(rawURL string) (string, error) {
+	req, err := http.NewRequest("GET", rawURL, nil)
+	if err != nil {
+		return "", err
+	}
+
+	req.Header.Set("User-Agent", "BootCrawler/1.0")
+
+	var client http.Client
+
+	res, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode >= http.StatusBadRequest && res.StatusCode < http.StatusInternalServerError {
+		return "", fmt.Errorf("bad request, status code: %d", res.StatusCode)
+	}
+
+	contenteType := res.Header.Get("Content-Type")
+
+	mediaType, _, err := mime.ParseMediaType(contenteType)
+	if err != nil {
+		return "", err
+	}
+
+	if mediaType != "text/html" {
+		return "", fmt.Errorf("invalid Content-Type received: %s", mediaType)
+	}
+
+	html, err := io.ReadAll(res.Body)
+	if err != nil {
+		return "", err
+	}
+
+	return string(html), nil
 }
