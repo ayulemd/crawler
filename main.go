@@ -6,19 +6,22 @@ import (
 )
 
 func main() {
-	argsWithProg := os.Args
-	argsWithoutProg := argsWithProg[1:]
-
 	switch {
-	case len(argsWithoutProg) < 1:
+	case len(os.Args) < 2:
 		fmt.Println("no website provided")
 		os.Exit(1)
-	case len(argsWithoutProg) > 1:
+	case len(os.Args) > 2:
 		fmt.Println("too many arguments provided")
 		os.Exit(1)
-	default:
-		fmt.Printf("starting crawl of: %s\n", argsWithoutProg[0])
 	}
+	rawBaseURL := os.Args[1]
+	fmt.Printf("starting crawl of: %s\n", rawBaseURL)
 
-	fmt.Println(getHTML(argsWithoutProg[0]))
+	pages := make(map[string]int)
+
+	crawlPage(rawBaseURL, rawBaseURL, pages)
+
+	for normalizedURL, count := range pages {
+		fmt.Printf("%d - %s\n", count, normalizedURL)
+	}
 }
