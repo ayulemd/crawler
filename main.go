@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"os"
+	"sync"
 )
 
 func main() {
@@ -17,11 +19,27 @@ func main() {
 	rawBaseURL := os.Args[1]
 	fmt.Printf("starting crawl of: %s\n", rawBaseURL)
 
-	pages := make(map[string]int)
+	pages := make(map[string]PageData)
+	parsedBaseURL, err := url.Parse(rawBaseURL)
+	if err != nil {
+		fmt.Printf("error parsing URL '%s': %v\n", rawBaseURL, err)
+	}
 
-	crawlPage(rawBaseURL, rawBaseURL, pages)
+	ch := make(chan struct{}, 10)
 
-	for normalizedURL, count := range pages {
-		fmt.Printf("%d - %s\n", count, normalizedURL)
+	cfg := config{
+		pages:              pages,
+		baseURL:            parsedBaseURL,
+		mu:                 &sync.Mutex{},
+		concurrencyControl: ch,
+		wg:                 &sync.WaitGroup{},
+	}
+
+	cfg.wg.Add(1)
+	go cfg.crawlPage(rawBaseURL)
+	cfg.wg.Wait()
+
+	for normalizedURL, page := range pages {
+		fmt.Printf("%+v\n - %s\n", page, normalizedURL)
 	}
 }
