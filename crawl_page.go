@@ -12,12 +12,20 @@ type config struct {
 	mu                 *sync.Mutex
 	concurrencyControl chan struct{}
 	wg                 *sync.WaitGroup
+	maxPages           int
 }
 
 func (cfg *config) crawlPage(rawCurrentURL string) {
 	cfg.concurrencyControl <- struct{}{}
-	defer func() { <-cfg.concurrencyControl }()
-	defer cfg.wg.Done()
+	defer func() {
+		<-cfg.concurrencyControl
+		cfg.wg.Done()
+	}()
+
+	pagesLen := cfg.getPageLen()
+	if pagesLen >= cfg.maxPages {
+		return
+	}
 
 	currentURL, err := url.Parse(rawCurrentURL)
 	if err != nil {
@@ -49,12 +57,7 @@ func (cfg *config) crawlPage(rawCurrentURL string) {
 
 	pageData := extractPageData(html, rawCurrentURL)
 
-	func() {
-		cfg.mu.Lock()
-		defer cfg.mu.Unlock()
-
-		cfg.pages[normalizedURL] = pageData
-	}()
+	cfg.setPageData(normalizedURL, pageData)
 
 	for _, nextURL := range pageData.OutgoingLinks {
 		cfg.wg.Add(1)
@@ -72,4 +75,18 @@ func (cfg *config) addPageVisit(normalizedURL string) (isFirst bool) {
 
 	cfg.pages[normalizedURL] = PageData{}
 	return true
+}
+
+func (cfg *config) getPageLen() int {
+	cfg.mu.Lock()
+	defer cfg.mu.Unlock()
+
+	return len(cfg.pages)
+}
+
+func (cfg *config) setPageData(normalizedURL string, pageData PageData) {
+	cfg.mu.Lock()
+	defer cfg.mu.Unlock()
+
+	cfg.pages[normalizedURL] = pageData
 }
