@@ -52,7 +52,7 @@ func main() {
 	go cfg.crawlPage(rawBaseURL)
 	cfg.wg.Wait()
 
-	for normalizedURL, page := range pages {
-		fmt.Printf("%+v\n - %s\n", page, normalizedURL)
+	if err := writeJSONReport(cfg.pages, "report.json"); err != nil {
+		fmt.Printf("error writing JSON report: %v\n", err)
 	}
 }
